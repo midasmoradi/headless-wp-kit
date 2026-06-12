@@ -1,3 +1,4 @@
+# Rename to .github/workflows/ci.yml after push (requires workflow OAuth scope)
 name: CI
 
 on:
