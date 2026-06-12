@@ -1,0 +1,104 @@
+services:
+  db:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-wordpress}
+      MYSQL_USER: ${MYSQL_USER:-wordpress}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  wordpress:
+    image: wordpress:6.7-php8.2-apache
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "${WORDPRESS_PORT:-8080}:80"
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER:-wordpress}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE:-wordpress}
+      WORDPRESS_CONFIG_EXTRA: |
+        define('WP_DEBUG', true);
+        define('GRAPHQL_DEBUG', true);
+        define('HEADLESS_FRONTEND_URL', '${HEADLESS_FRONTEND_URL:-http://localhost:3000}');
+        define('HEADLESS_REVALIDATE_SECRET', '${REVALIDATE_SECRET:-dev-secret-change-me}');
+    volumes:
+      - wp_data:/var/www/html
+      - ./plugins/headless-wp-companion:/var/www/html/wp-content/plugins/headless-wp-companion
+
+  wp-setup:
+    image: wordpress:cli-php8.2
+    depends_on:
+      wordpress:
+        condition: service_started
+    environment:
+      WORDPRESS_DB_HOST: db:3306
+      WORDPRESS_DB_USER: ${MYSQL_USER:-wordpress}
+      WORDPRESS_DB_PASSWORD: ${MYSQL_PASSWORD:-wordpress}
+      WORDPRESS_DB_NAME: ${MYSQL_DATABASE:-wordpress}
+      WORDPRESS_PORT: ${WORDPRESS_PORT:-8080}
+      WP_ADMIN_USER: ${WP_ADMIN_USER:-admin}
+      WP_ADMIN_PASSWORD: ${WP_ADMIN_PASSWORD:-admin}
+      WP_ADMIN_EMAIL: ${WP_ADMIN_EMAIL:-admin@example.com}
+      WP_SITE_TITLE: ${WP_SITE_TITLE:-Headless WP Kit}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-secret-change-me}
+      HEADLESS_FRONTEND_URL: ${HEADLESS_FRONTEND_URL:-http://nextjs:3000}
+    volumes:
+      - wp_data:/var/www/html
+      - ./plugins/headless-wp-companion:/var/www/html/wp-content/plugins/headless-wp-companion
+      - ./wordpress/scripts:/scripts
+    entrypoint: ["/bin/sh", "/scripts/setup.sh"]
+    restart: "no"
+
+  bridge:
+    build:
+      context: ./packages/bridge
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - wordpress
+    ports:
+      - "${BRIDGE_PORT:-8081}:8081"
+    environment:
+      BRIDGE_ADDR: ":8081"
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-120}
+      WP_GRAPHQL_URL: http://wordpress/graphql
+      WP_REST_URL: http://wordpress/wp-json/wp/v2
+      EXTERNAL_API_URL: ${EXTERNAL_API_URL:-https://jsonplaceholder.typicode.com}
+      BRIDGE_API_KEY: ${BRIDGE_API_KEY:-dev-bridge-key}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      RATE_LIMIT: ${RATE_LIMIT:-120}
+
+  nextjs:
+    build:
+      context: ./packages/nextjs-starter
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - wordpress
+      - bridge
+    ports:
+      - "${NEXTJS_PORT:-3000}:3000"
+    environment:
+      WORDPRESS_GRAPHQL_URL: http://wordpress/graphql
+      BRIDGE_URL: http://bridge:8081
+      NEXT_PUBLIC_SITE_URL: ${HEADLESS_FRONTEND_URL:-http://localhost:3000}
+      NEXT_PUBLIC_WORDPRESS_URL: http://localhost:${WORDPRESS_PORT:-8080}
+      NEXT_PUBLIC_SITE_LOCALE: ${NEXT_PUBLIC_SITE_LOCALE:-en}
+      REVALIDATE_SECONDS: ${REVALIDATE_SECONDS:-60}
+      REVALIDATE_SECRET: ${REVALIDATE_SECRET:-dev-secret-change-me}
+
+volumes:
+  db_data:
+  wp_data:

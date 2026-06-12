@@ -1,0 +1,14 @@
+services:
+  bridge:
+    build: .
+    restart: unless-stopped
+    ports:
+      - "${BRIDGE_PORT:-8081}:8081"
+    environment:
+      BRIDGE_ADDR: ":8081"
+      CACHE_TTL_SECONDS: ${CACHE_TTL_SECONDS:-120}
+      WP_GRAPHQL_URL: ${WP_GRAPHQL_URL:-http://host.docker.internal:8080/graphql}
+      WP_REST_URL: ${WP_REST_URL:-http://host.docker.internal:8080/wp-json/wp/v2}
+      EXTERNAL_API_URL: ${EXTERNAL_API_URL:-https://jsonplaceholder.typicode.com}
+      BRIDGE_API_KEY: ${BRIDGE_API_KEY:-dev-bridge-key}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}

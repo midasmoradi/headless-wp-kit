@@ -1,0 +1,19 @@
+{
+  "name": "headless-wp-kit",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Monorepo toolkit: Go bridge + Next.js starter + WordPress companion plugin",
+  "scripts": {
+    "dev": "npm run dev --workspace=packages/nextjs-starter",
+    "build": "npm run build --workspace=packages/nextjs-starter",
+    "typecheck": "npm run typecheck --workspace=packages/nextjs-starter",
+    "test:bridge": "cd packages/bridge && go test ./...",
+    "verify": "powershell -ExecutionPolicy Bypass -File ./scripts/verify-stack.ps1"
+  },
+  "workspaces": [
+    "packages/nextjs-starter"
+  ],
+  "devDependencies": {
+    "turbo": "^2.5.3"
+  }
+}
